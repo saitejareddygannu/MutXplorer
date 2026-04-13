@@ -1,0 +1,20 @@
+{
+  "feature_names": [
+    "quality_score",
+    "total_depth",
+    "allele_frequency",
+    "distance_to_tss",
+    "distance_to_coding_start",
+    "distance_to_coding_end",
+    "relative_position",
+    "gc_content",
+    "conservation_score",
+    "evolutionary_constraint",
+    "tfbs_count"
+  ],
+  "target_distribution": [
+    1,
+    1
+  ],
+  "training_samples": 1000
+}

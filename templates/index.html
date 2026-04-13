@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MutXplorer – An Integrated Model for Mutation Hotspot Detection</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f3f6fb;
+            min-height: 100vh;
+            color: #334155;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .header {
+            text-align: center;
+            color: #0f172a;
+            margin-bottom: 30px;
+        }
+        
+        .header h1 {
+            font-size: 3em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        
+        .tabs {
+            display: flex;
+            margin-bottom: 20px;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid #e6e9ef;
+        }
+        
+        .tab {
+            flex: 1;
+            padding: 15px;
+            background: #f8fafc;
+            border: none;
+            cursor: pointer;
+            font-size: 1.1em;
+            transition: all 0.3s ease;
+            color: #334155;
+        }
+        
+        .tab.active {
+            background: #e8f0fe;
+            color: #1e40af;
+            border-bottom: 2px solid #60a5fa;
+        }
+        
+        .tab:hover {
+            background: #eef2ff;
+            color: #1e40af;
+        }
+        
+        .tab-content {
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #555;
+        }
+        
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e1e5e9;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: border-color 0.3s ease;
+        }
+        
+        .form-group input:focus, .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .btn {
+            background: linear-gradient(90deg, #60a5fa, #38bdf8);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 8px;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+            width: 100%;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+        
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #667eea;
+        }
+        
+        .error {
+            background: #fee;
+            color: #c33;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            border-left: 4px solid #c33;
+        }
+        
+        .success {
+            background: #efe;
+            color: #363;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            border-left: 4px solid #363;
+        }
+        
+        .results {
+            margin-top: 20px;
+        }
+        
+        .summary-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        
+        .summary-card {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            border: 2px solid #e1e5e9;
+        }
+        
+        .summary-card h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+        
+        .summary-card .number {
+            font-size: 2em;
+            font-weight: bold;
+            color: #333;
+        }
+        
+        .chart-container {
+            margin: 20px 0;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+        
+        .gene-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .gene-tag {
+            background: #667eea;
+            color: white;
+            padding: 8px 15px;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .gene-tag:hover {
+            background: #5a6fd8;
+            transform: translateY(-2px);
+        }
+        
+        .file-upload {
+            border: 2px dashed #667eea;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            background: #f8f9fa;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .file-upload:hover {
+            background: #e8f0fe;
+            border-color: #5a6fd8;
+        }
+        
+        .file-upload.dragover {
+            background: #e8f0fe;
+            border-color: #5a6fd8;
+        }
+        
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+                <div>
+                    <h1>MutXplorer</h1>
+                    <p>An Integrated Model for Mutation Hotspot Detection in Coding and Non-Coding Regions</p>
+                </div>
+                <div>
+                    <a href="/gene" class="tab" style="text-decoration:none; padding:10px 16px; border:1px solid #e6e9ef; border-radius:8px;">Gene Analysis</a>
+                    <a href="/vcf" class="tab" style="text-decoration:none; padding:10px 16px; border:1px solid #e6e9ef; border-radius:8px;">VCF Analysis</a>
+                    <a href="/signout" class="tab" style="text-decoration:none; padding:10px 16px; border:1px solid #e6e9ef; border-radius:8px;">Sign Out</a>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card" style="background:#ffffff; border:1px solid #e6e9ef;">
+            <div class="tabs">
+                <button class="tab active" onclick="switchTab('gene')">Gene Analysis</button>
+                <button class="tab" onclick="switchTab('vcf')">VCF File Analysis</button>
+            </div>
+            
+            <!-- Gene Analysis Tab -->
+            <div id="gene-tab" class="tab-content active">
+                <h2>🧬 Gene Analysis</h2>
+                <p>Enter a gene name to analyze mutation hotspots</p>
+                
+                <div class="form-group">
+                    <label for="gene-name">Gene Name:</label>
+                    <input type="text" id="gene-name" placeholder="Enter gene name (e.g., BRCA1)" list="genes">
+                    <datalist id="genes">
+                        <option value="BRCA1">
+                        <option value="BRCA2">
+                        <option value="TP53">
+                        <option value="EGFR">
+                        <option value="KRAS">
+                        <option value="APC">
+                        <option value="MYC">
+                        <option value="RB1">
+                        <option value="PTEN">
+                        <option value="VHL">
+                    </datalist>
+                </div>
+                
+                <div class="gene-tags">
+                    <span class="gene-tag" onclick="selectGene('BRCA1')">BRCA1</span>
+                    <span class="gene-tag" onclick="selectGene('BRCA2')">BRCA2</span>
+                    <span class="gene-tag" onclick="selectGene('TP53')">TP53</span>
+                    <span class="gene-tag" onclick="selectGene('EGFR')">EGFR</span>
+                    <span class="gene-tag" onclick="selectGene('KRAS')">KRAS</span>
+                </div>
+                
+                <button class="btn" onclick="analyzeGene()">🔬 Analyze Gene</button>
+            </div>
+            
+            <!-- VCF Analysis Tab -->
+            <div id="vcf-tab" class="tab-content">
+                <h2>📁 VCF File Analysis</h2>
+                <p>Upload a VCF file to analyze mutation hotspots</p>
+                
+                <div class="file-upload" onclick="document.getElementById('vcf-file').click()">
+                    <input type="file" id="vcf-file" accept=".vcf,.vcf.gz" style="display: none;">
+                    <p>📁 Click to select VCF file or drag & drop</p>
+                    <p style="color: #666; font-size: 0.9em;">Supported formats: .vcf, .vcf.gz</p>
+                </div>
+                
+                <div id="file-info" class="hidden">
+                    <p><strong>Selected file:</strong> <span id="file-name"></span></p>
+                    <p><strong>Size:</strong> <span id="file-size"></span></p>
+                </div>
+                
+                <div class="form-group">
+                    <label for="vcf-samples">Or choose a sample file:</label>
+                    <select id="vcf-samples" onchange="loadSampleVCF(event)">
+                        <option value="">-- Select Sample --</option>
+                        <option value="data/sample_vcf/sample_mutations.vcf">BRCA1 (sample_mutations.vcf)</option>
+                        <option value="tests/vcf/egfr_variants.vcf">EGFR (egfr_variants.vcf)</option>
+                        <option value="tests/vcf/tp53_lowqual.vcf">TP53 Low Quality (tp53_lowqual.vcf)</option>
+                        <option value="tests/vcf/empty_variants.vcf">Empty (empty_variants.vcf)</option>
+                    </select>
+                </div>
+                <button class="btn" id="analyze-vcf-btn" onclick="analyzeVCF()" disabled>🔬 Analyze VCF File</button>
+            </div>
+        </div>
+        
+        <!-- Loading Indicator -->
+        <div id="loading" class="card loading hidden">
+            <h3>🔄 Analyzing mutations...</h3>
+            <p>Please wait while we process your data</p>
+        </div>
+        
+        <!-- Error Display -->
+        <div id="error" class="card error hidden">
+            <h3>❌ Error</h3>
+            <p id="error-message"></p>
+        </div>
+        
+        <!-- Results Display -->
+        <div id="results" class="card results hidden">
+            <h2>📊 Analysis Results</h2>
+            
+            <div class="summary-cards">
+                <div class="summary-card">
+                    <h3>Total Mutations</h3>
+                    <div class="number" id="total-mutations">0</div>
+                </div>
+                <div class="summary-card">
+                    <h3>Hotspot Mutations</h3>
+                    <div class="number" id="hotspot-mutations">0</div>
+                </div>
+                <div class="summary-card">
+                    <h3>Hotspot Percentage</h3>
+                    <div class="number" id="hotspot-percentage">0%</div>
+                </div>
+                <div class="summary-card">
+                    <h3>Confidence Score</h3>
+                    <div class="number" id="confidence-score">0</div>
+                </div>
+            </div>
+            
+            <div class="chart-container">
+                <h3>🎯 Mutation Hotspot Map</h3>
+                <div id="hotspot-chart"></div>
+            </div>
+            
+            <div class="chart-container">
+                <h3>📈 Region Distribution</h3>
+                <div id="region-chart"></div>
+            </div>
+            
+            <div id="recommendations" class="hidden">
+                <h3>💡 Recommendations</h3>
+                <ul id="recommendations-list"></ul>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let selectedFile = null;
+        
+        // Tab switching
+        function switchTab(tab) {
+            // Update tab buttons
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            // Update tab content
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.getElementById(tab + '-tab').classList.add('active');
+        }
+        
+        // Gene selection
+        function selectGene(geneName) {
+            document.getElementById('gene-name').value = geneName;
+        }
+        
+        // File upload handling
+        document.getElementById('vcf-file').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                selectedFile = file;
+                document.getElementById('file-name').textContent = file.name;
+                document.getElementById('file-size').textContent = (file.size / 1024 / 1024).toFixed(2) + ' MB';
+                document.getElementById('file-info').classList.remove('hidden');
+                document.getElementById('analyze-vcf-btn').disabled = false;
+            }
+        });
+        
+        // Drag and drop
+        const fileUpload = document.querySelector('.file-upload');
+        fileUpload.addEventListener('dragover', function(e) {
+            e.preventDefault();
+            fileUpload.classList.add('dragover');
+        });
+        
+        fileUpload.addEventListener('dragleave', function(e) {
+            e.preventDefault();
+            fileUpload.classList.remove('dragover');
+        });
+        
+        fileUpload.addEventListener('drop', function(e) {
+            e.preventDefault();
+            fileUpload.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                document.getElementById('vcf-file').files = files;
+                document.getElementById('vcf-file').dispatchEvent(new Event('change'));
+            }
+        });
+        
+        // API calls
+        async function analyzeGene() {
+            const geneName = document.getElementById('gene-name').value.trim();
+            if (!geneName) {
+                showError('Please enter a gene name');
+                return;
+            }
+            
+            showLoading();
+            
+            try {
+                const response = await fetch('/api/analyze/gene', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ gene_name: geneName })
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    showResults(result);
+                } else {
+                    showError(result.error || 'Analysis failed');
+                }
+            } catch (error) {
+                showError('Network error: ' + error.message);
+            }
+        }
+        
+        async function analyzeVCF() {
+            if (!selectedFile) {
+                showError('Please select a VCF file');
+                return;
+            }
+            
+            showLoading();
+            
+            try {
+                // First upload the file
+                const formData = new FormData();
+                formData.append('file', selectedFile);
+                
+                const uploadResponse = await fetch('/api/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const uploadResult = await uploadResponse.json();
+                
+                if (!uploadResponse.ok) {
+                    showError(uploadResult.error || 'Upload failed');
+                    return;
+                }
+                
+                // Then analyze the file
+                const analysisResponse = await fetch('/api/analyze/vcf', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ filepath: uploadResult.filepath })
+                });
+                
+                const analysisResult = await analysisResponse.json();
+                
+                if (analysisResponse.ok) {
+                    showResults(analysisResult);
+                } else {
+                    showError(analysisResult.error || 'Analysis failed');
+                }
+            } catch (error) {
+                showError('Network error: ' + error.message);
+            }
+        }
+
+        function loadSampleVCF(e) {
+            const path = e.target.value;
+            if (!path) return;
+            showLoading();
+            fetch('/api/analyze/vcf', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ filepath: path })
+            })
+            .then(r => r.json().then(j => ({ ok: r.ok, body: j })))
+            .then(({ ok, body }) => {
+                if (ok) {
+                    showResults(body);
+                } else {
+                    showError(body.error || 'Analysis failed');
+                }
+            })
+            .catch(err => showError('Network error: ' + err.message));
+        }
+        
+        // UI functions
+        function showLoading() {
+            hideAll();
+            document.getElementById('loading').classList.remove('hidden');
+        }
+        
+        function showError(message) {
+            hideAll();
+            document.getElementById('error-message').textContent = message;
+            document.getElementById('error').classList.remove('hidden');
+        }
+        
+        function showResults(data) {
+            hideAll();
+            
+            // Update summary cards
+            const summary = data.summary || {};
+            document.getElementById('total-mutations').textContent = summary.total_mutations || 0;
+            document.getElementById('hotspot-mutations').textContent = summary.hotspot_mutations || 0;
+            document.getElementById('hotspot-percentage').textContent = (summary.hotspot_percentage || 0) + '%';
+            document.getElementById('confidence-score').textContent = (summary.confidence_score || 0).toFixed(3);
+            
+            // Create charts
+            createHotspotChart(data.visualization_data);
+            createRegionChart(data.visualization_data);
+            
+            // Show recommendations
+            if (data.recommendations && data.recommendations.length > 0) {
+                const recommendationsList = document.getElementById('recommendations-list');
+                recommendationsList.innerHTML = '';
+                data.recommendations.forEach(rec => {
+                    const li = document.createElement('li');
+                    li.textContent = rec;
+                    recommendationsList.appendChild(li);
+                });
+                document.getElementById('recommendations').classList.remove('hidden');
+            }
+            
+            document.getElementById('results').classList.remove('hidden');
+        }
+        
+        function hideAll() {
+            document.getElementById('loading').classList.add('hidden');
+            document.getElementById('error').classList.add('hidden');
+            document.getElementById('results').classList.add('hidden');
+        }
+        
+        function createHotspotChart(vizData) {
+            const hotspotData = vizData?.hotspot_map || [];
+            
+            const trace = {
+                x: hotspotData.map(d => d.x),
+                y: hotspotData.map(d => d.y),
+                mode: 'markers',
+                type: 'scatter',
+                marker: {
+                    color: hotspotData.map(d => d.is_hotspot ? 'red' : 'blue'),
+                    size: 8,
+                    opacity: 0.7
+                },
+                text: hotspotData.map(d => 
+                    `Position: ${d.x}<br>Probability: ${d.y.toFixed(3)}<br>Region: ${d.region}<br>Type: ${d.mutation_type}`
+                ),
+                hovertemplate: '%{text}<extra></extra>',
+                name: 'Mutations'
+            };
+            
+            const layout = {
+                title: 'Mutation Hotspot Map',
+                xaxis: { title: 'Genomic Position' },
+                yaxis: { title: 'Hotspot Probability' },
+                showlegend: false
+            };
+            
+            Plotly.newPlot('hotspot-chart', [trace], layout);
+        }
+        
+        function createRegionChart(vizData) {
+            const regionData = vizData?.region_distribution || {};
+            
+            const trace = {
+                values: Object.values(regionData),
+                labels: Object.keys(regionData),
+                type: 'pie',
+                marker: {
+                    colors: ['#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4', '#FFEAA7']
+                }
+            };
+            
+            const layout = {
+                title: 'Mutations by Genomic Region'
+            };
+            
+            Plotly.newPlot('region-chart', [trace], layout);
+        }
+    </script>
+</body>
+</html>

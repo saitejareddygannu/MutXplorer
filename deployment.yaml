@@ -1,0 +1,149 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mutxplorer-config
+data:
+  FLASK_ENV: "production"
+  DATABASE_URL: "sqlite:///mutxplorer.db"
+  MAX_CONTENT_LENGTH: "16777216"
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mutxplorer-backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: mutxplorer-backend
+  template:
+    metadata:
+      labels:
+        app: mutxplorer-backend
+    spec:
+      containers:
+      - name: backend
+        image: mutxplorer-backend:latest
+        ports:
+        - containerPort: 5000
+        envFrom:
+        - configMapRef:
+            name: mutxplorer-config
+        volumeMounts:
+        - name: data-volume
+          mountPath: /app/data
+        - name: models-volume
+          mountPath: /app/models
+        - name: uploads-volume
+          mountPath: /app/uploads
+        livenessProbe:
+          httpGet:
+            path: /api/health
+            port: 5000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /api/health
+            port: 5000
+          initialDelaySeconds: 5
+          periodSeconds: 5
+      volumes:
+      - name: data-volume
+        persistentVolumeClaim:
+          claimName: mutxplorer-data-pvc
+      - name: models-volume
+        persistentVolumeClaim:
+          claimName: mutxplorer-models-pvc
+      - name: uploads-volume
+        persistentVolumeClaim:
+          claimName: mutxplorer-uploads-pvc
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mutxplorer-frontend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: mutxplorer-frontend
+  template:
+    metadata:
+      labels:
+        app: mutxplorer-frontend
+    spec:
+      containers:
+      - name: frontend
+        image: mutxplorer-frontend:latest
+        ports:
+        - containerPort: 3000
+        env:
+        - name: VITE_API_URL
+          value: "http://mutxplorer-backend-service:5000"
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mutxplorer-backend-service
+spec:
+  selector:
+    app: mutxplorer-backend
+  ports:
+  - protocol: TCP
+    port: 5000
+    targetPort: 5000
+  type: ClusterIP
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mutxplorer-frontend-service
+spec:
+  selector:
+    app: mutxplorer-frontend
+  ports:
+  - protocol: TCP
+    port: 3000
+    targetPort: 3000
+  type: LoadBalancer
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mutxplorer-data-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mutxplorer-models-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mutxplorer-uploads-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 20Gi

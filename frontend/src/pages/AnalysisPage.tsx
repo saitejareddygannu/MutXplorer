@@ -1,0 +1,384 @@
+import { useEffect, useState } from 'react';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { Logo, AnalysisLoading, DnaBackground } from '@/components/MutXplorerBranding';
+import { MutationLollipopPlot, MutationHeatmap, SignificancePieChart } from '@/components/charts/MutationCharts';
+import { ShapWaterfallPlot, ShapFeatureList } from '@/components/charts/ShapCharts';
+import { ShapForcePlot } from '@/components/charts/ShapForcePlot';
+import { AiSummaryCard } from '@/components/AiSummaryCard';
+import { MutationTable } from '@/components/MutationTable';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  ArrowLeft, Download, Share2,
+  Dna, BarChart3, Brain, Table, ExternalLink, LogOut
+} from 'lucide-react';
+import { mockGeneInfo } from '@/lib/mockData';
+import type { AnalysisResult } from '@/types/genomic';
+import { toast } from 'sonner';
+import { useAuth } from '@/lib/auth-context';
+import jsPDF from 'jspdf';
+import * as api from '@/lib/api';
+import { transformAnalysisResult } from '@/lib/transforms';
+
+export default function AnalysisPage() {
+  const { gene = 'BRCA1' } = useParams<{ gene: string }>();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { logout } = useAuth();
+  const [loading, setLoading] = useState(true);
+  const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
+  const [activeTab, setActiveTab] = useState('overview');
+  const [exportingPdf, setExportingPdf] = useState(false);
+
+  useEffect(() => {
+    // Check if analysis was passed via navigation state
+    if (location.state?.analysis) {
+      setAnalysis(location.state.analysis);
+      setLoading(false);
+      return;
+    }
+
+    // Otherwise, fetch from API
+    const fetchAnalysis = async () => {
+      setLoading(true);
+      try {
+        const result = await api.analyzeGene(gene);
+        const transformed = transformAnalysisResult(result);
+        setAnalysis(transformed);
+      } catch (error: any) {
+        toast.error(`Failed to load analysis: ${error.message}`);
+        // Navigate back to home after error
+        setTimeout(() => navigate('/'), 2000);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchAnalysis();
+  }, [gene, location.state, navigate]);
+
+  useEffect(() => {
+    if (analysis) {
+      console.log("Analysis Loaded:", analysis);
+      console.log("AI Summary present:", !!analysis.aiSummary, "Length:", analysis.aiSummary?.length);
+      console.log("Mutations:", analysis.mutations.length);
+      console.log("Clinical Significance Distribution:",
+        analysis.mutations.map(m => m.clinicalSignificance)
+      );
+    }
+  }, [analysis]);
+
+  const handleExportPdf = async () => {
+    if (!analysis) return;
+
+    setExportingPdf(true);
+    toast.loading('Generating PDF report...');
+
+    try {
+      const pdf = new jsPDF('p', 'mm', 'a4');
+      const pageWidth = pdf.internal.pageSize.getWidth();
+
+      // Title
+      pdf.setFontSize(24);
+      pdf.setTextColor(34, 34, 34);
+      pdf.text(`MutXplorer Analysis Report`, 20, 25);
+
+      pdf.setFontSize(14);
+      pdf.setTextColor(100, 100, 100);
+      pdf.text(`Gene: ${analysis.gene}`, 20, 35);
+      pdf.text(`Date: ${new Date().toLocaleDateString()}`, 20, 42);
+      pdf.text(`Variants Analyzed: ${analysis.mutations.length}`, 20, 49);
+
+      // Summary stats
+      pdf.setFontSize(16);
+      pdf.setTextColor(34, 34, 34);
+      pdf.text('Analysis Summary', 20, 65);
+
+      pdf.setFontSize(11);
+      pdf.setTextColor(60, 60, 60);
+
+      const pathogenicCount = analysis.mutations.filter(m =>
+        m.clinicalSignificance === 'pathogenic' || m.clinicalSignificance === 'likely_pathogenic'
+      ).length;
+      const benignCount = analysis.mutations.filter(m =>
+        m.clinicalSignificance === 'benign' || m.clinicalSignificance === 'likely_benign'
+      ).length;
+
+      pdf.text(`• Pathogenic/Likely Pathogenic: ${pathogenicCount} variants`, 25, 75);
+      pdf.text(`• Benign/Likely Benign: ${benignCount} variants`, 25, 82);
+      pdf.text(`• Prediction : ${(analysis.predictionConfidence * 100).toFixed(1)}%`, 25, 89);
+      pdf.text(`• Hotspot Regions Identified: ${analysis.hotspots.length}`, 25, 96);
+
+      // AI Summary excerpt
+      pdf.setFontSize(16);
+      pdf.setTextColor(34, 34, 34);
+      pdf.text('AI-Generated Clinical Interpretation', 20, 115);
+
+      pdf.setFontSize(10);
+      pdf.setTextColor(60, 60, 60);
+      const summaryLines = pdf.splitTextToSize(
+        analysis.aiSummary.replace(/[#*]/g, '').slice(0, 800) + '...',
+        pageWidth - 40
+      );
+      pdf.text(summaryLines, 20, 125);
+
+      // Footer
+      pdf.setFontSize(8);
+      pdf.setTextColor(150, 150, 150);
+      pdf.text('Generated by MutXplorer - For research purposes only', 20, 285);
+
+      pdf.save(`mutxplorer-${analysis.gene}-report.pdf`);
+      toast.dismiss();
+      toast.success('PDF report downloaded successfully!');
+    } catch (error) {
+      toast.dismiss();
+      toast.error('Failed to generate PDF');
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
+  const handleShare = () => {
+    navigator.clipboard.writeText(window.location.href);
+    toast.success('Link copied to clipboard!');
+  };
+
+  const geneInfo = mockGeneInfo[gene.toUpperCase()];
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <AnalysisLoading message={`Analyzing ${gene.toUpperCase()}...`} />
+      </div>
+    );
+  }
+
+  if (!analysis) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background">
+        <p className="text-lg text-muted-foreground">Analysis not found</p>
+        <Button onClick={() => navigate('/')}>Return Home</Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative min-h-screen bg-background">
+      <DnaBackground className="opacity-30" />
+
+      {/* Header */}
+      <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur-sm">
+        <div className="container mx-auto flex h-16 items-center justify-between px-4">
+          <div className="flex items-center gap-4">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => navigate('/')}
+              className="gap-2"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back
+            </Button>
+            <div className="h-6 w-px bg-border" />
+            <Logo size="sm" />
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleShare}
+              className="gap-2"
+            >
+              <Share2 className="h-4 w-4" />
+              Share
+            </Button>
+            <Button
+              variant="hero"
+              size="sm"
+              onClick={handleExportPdf}
+              disabled={exportingPdf}
+              className="gap-2"
+            >
+              <Download className="h-4 w-4" />
+              Export PDF
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={logout}
+              className="gap-2 text-muted-foreground hover:text-destructive"
+            >
+              <LogOut className="h-4 w-4" />
+              Logout
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      {/* Gene Info Bar */}
+      <div className="border-b bg-muted/30">
+        <div className="container mx-auto px-4 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-3">
+                <h1 className="text-2xl font-bold text-foreground md:text-3xl">
+                  {analysis.gene}
+                </h1>
+                {geneInfo && (
+                  <a
+                    href={`https://www.ensembl.org/Homo_sapiens/Gene/Summary?g=${geneInfo.ensemblId}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-muted-foreground transition-colors hover:text-accent"
+                  >
+                    <ExternalLink className="h-4 w-4" />
+                  </a>
+                )}
+              </div>
+              {geneInfo && (
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {geneInfo.name} • chr{geneInfo.chromosome}:{geneInfo.start.toLocaleString()}-{geneInfo.end.toLocaleString()}
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <Badge variant="info" className="font-mono">
+                {analysis.mutations.length} variants
+              </Badge>
+
+              <Badge variant="secondary" className="font-mono text-xs">
+                {new Date(analysis.timestamp).toLocaleTimeString()}
+              </Badge>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <main className="container mx-auto px-4 py-6">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+          <TabsList className="grid w-full max-w-lg grid-cols-4">
+            <TabsTrigger value="overview" className="gap-2">
+              <Dna className="h-4 w-4" />
+              <span className="hidden sm:inline">Overview</span>
+            </TabsTrigger>
+            <TabsTrigger value="shap" className="gap-2">
+              <BarChart3 className="h-4 w-4" />
+              <span className="hidden sm:inline">SHAP</span>
+            </TabsTrigger>
+            <TabsTrigger value="ai" className="gap-2">
+              <Brain className="h-4 w-4" />
+              <span className="hidden sm:inline">AI Summary</span>
+            </TabsTrigger>
+            <TabsTrigger value="data" className="gap-2">
+              <Table className="h-4 w-4" />
+              <span className="hidden sm:inline">Data</span>
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="overview" className="space-y-6">
+            {/* Stats Row */}
+            <div className="grid gap-4 md:grid-cols-4">
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.1 }}
+              >
+                <Card variant="elevated">
+                  <CardContent className="p-4">
+                    <p className="text-sm text-muted-foreground">Total Variants</p>
+                    <p className="text-3xl font-bold text-foreground">{analysis.mutations.length}</p>
+                  </CardContent>
+                </Card>
+              </motion.div>
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.2 }}
+              >
+                <Card variant="elevated">
+                  <CardContent className="p-4">
+                    <p className="text-sm text-muted-foreground">Pathogenic</p>
+                    <p className="text-3xl font-bold text-[hsl(0,72%,51%)]">
+                      {analysis.mutations.filter(m =>
+                        m.clinicalSignificance === 'pathogenic' || m.clinicalSignificance === 'likely_pathogenic'
+                      ).length}
+                    </p>
+                  </CardContent>
+                </Card>
+              </motion.div>
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.3 }}
+              >
+                <Card variant="elevated">
+                  <CardContent className="p-4">
+                    <p className="text-sm text-muted-foreground">Benign</p>
+                    <p className="text-3xl font-bold text-[hsl(142,71%,45%)]">
+                      {analysis.mutations.filter(m =>
+                        m.clinicalSignificance === 'benign' || m.clinicalSignificance === 'likely_benign'
+                      ).length}
+                    </p>
+                  </CardContent>
+                </Card>
+              </motion.div>
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.4 }}
+              >
+                <Card variant="elevated">
+                  <CardContent className="p-4">
+                    <p className="text-sm text-muted-foreground">Hotspot Regions</p>
+                    <p className="text-3xl font-bold text-[hsl(172,66%,40%)]">{analysis.hotspots.length}</p>
+                  </CardContent>
+                </Card>
+              </motion.div>
+            </div>
+
+            {/* Main Chart */}
+            <MutationLollipopPlot
+              mutations={analysis.mutations}
+              gene={analysis.gene}
+              hotspots={analysis.hotspots}
+            />
+
+            {/* Secondary Charts */}
+            <div className="grid gap-6 lg:grid-cols-2">
+              <MutationHeatmap mutations={analysis.mutations} gene={analysis.gene} />
+              <SignificancePieChart mutations={analysis.mutations} />
+            </div>
+          </TabsContent>
+
+          <TabsContent value="shap" className="space-y-6">
+            {/* Force Plot - Shows cumulative feature contributions */}
+            <ShapForcePlot shapValues={analysis.shapValues} />
+
+            {/* Waterfall and Feature List */}
+            <div className="grid gap-6 lg:grid-cols-2">
+              <ShapWaterfallPlot shapValues={analysis.shapValues} />
+              <ShapFeatureList shapValues={analysis.shapValues} />
+            </div>
+          </TabsContent>
+
+          <TabsContent value="ai" className="space-y-6">
+            <AiSummaryCard
+              summary={analysis.aiSummary}
+              confidence={analysis.predictionConfidence}
+            />
+          </TabsContent>
+
+          <TabsContent value="data" className="space-y-6">
+            <MutationTable mutations={analysis.mutations} />
+          </TabsContent>
+        </Tabs>
+      </main>
+    </div>
+  );
+}

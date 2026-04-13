@@ -1,0 +1,93 @@
+# --- CORE PYTHON ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# --- NODE.JS / FRONTEND ---
+node_modules/
+frontend/dist/
+frontend/build/
+MUTXPLOV/
+.npm
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# --- DATABASE & LARGE FILES ---
+*.db
+*.sqlite
+*.sqlite3
+mutxplorerduckdb/
+sqlite3.dll
+*.vcf
+*.vcf.gz
+uploads/
+
+# --- CONFIG & SENSITIVE ---
+.env
+.env.*
+!.env.example
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# --- LOGS & DEBUG OUTPUTS ---
+logs/
+tmp/
+*.log
+*_debug_*.txt
+debug_shap.txt
+*vcf_scan_output.txt
+test_results.txt
+ml_models_import_debug.txt
+*.backup
+
+# --- UTILITY / LEGACY SCRIPTS & DEBUG ---
+scripts/bat/
+scripts/debug/
+
+# --- LEGACY / DUPLICATE DIRECTORIES ---
+static_backup_html/
+BioMedLM-main/
+
+# --- IDE CONFIG ---
+.kiro/
+
+# --- DATA (generated/large, not source) ---
+data/cache/
+data/raw/
+data/extracted/
+
+# --- MODEL CACHE ---
+models/biogpt_cache/
+
+# --- DOCKER & OS ---
+.dockerignore
+.DS_Store
+Thumbs.db
+.pytest_cache/
+.mypy_cache/
+.ipynb_checkpoints/

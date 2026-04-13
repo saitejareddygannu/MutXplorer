@@ -1,0 +1,23 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15
+    container_name: mutxplorer_db_strict
+    environment:
+      POSTGRES_USER: postgres
+      # POSTGRES_PASSWORD: strict_pass_123 # Disabled for TRUST mode
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: mutxplorer
+    ports:
+      - "5433:5432" # Map to 5433 to avoid conflict with local locked-out postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U postgres" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
